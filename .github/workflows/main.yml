@@ -1,0 +1,63 @@
+
+name: Construire Tata Lou Spirit Box
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperer le projet
+        uses: actions/checkout@v4
+
+      - name: Installer Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Installer les composants Android
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Trouver le projet Android
+        run: |
+          PROJECT=$(find . -type f -name settings.gradle -not -path './.git/*' | head -n 1)
+          if [ -z "$PROJECT" ]; then
+            ZIP=$(find . -maxdepth 2 -type f -iname '*.zip' | head -n 1)
+            if [ -z "$ZIP" ]; then
+              echo "Projet Android ou archive ZIP introuvable"
+              exit 1
+            fi
+            mkdir -p source
+            unzip -q "$ZIP" -d source
+            PROJECT=$(find source -type f -name settings.gradle | head -n 1)
+          fi
+          if [ -z "$PROJECT" ]; then
+            echo "Fichier settings.gradle introuvable"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$PROJECT")" >> "$GITHUB_ENV"
+
+      - name: Installer Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Compiler l'application
+        run: gradle assembleDebug
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - name: Publier l'APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tata-Lou-Spirit-Box-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
