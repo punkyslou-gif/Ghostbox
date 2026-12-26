@@ -21,15 +21,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-  
-      
       - name: Installer les composants Android
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          export ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERREUR : sdkmanager introuvable"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Trouver le projet Android
         run: |
           PROJECT=$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) -not -path './.git/*' | head -n 1)
+
           if [ -z "$PROJECT" ]; then
             ZIP=$(find . -maxdepth 2 -type f -iname '*.zip' | head -n 1)
             if [ -z "$ZIP" ]; then
@@ -40,10 +46,12 @@ jobs:
             unzip -q "$ZIP" -d source
             PROJECT=$(find source -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
           fi
+
           if [ -z "$PROJECT" ]; then
             echo "Fichier settings.gradle introuvable"
             exit 1
           fi
+
           echo "PROJECT_DIR=$(dirname "$PROJECT")" >> "$GITHUB_ENV"
 
       - name: Installer Gradle
