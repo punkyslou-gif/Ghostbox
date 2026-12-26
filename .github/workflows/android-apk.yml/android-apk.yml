@@ -1,0 +1,60 @@
+
+name: Build Tata Lou Spirit Box APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '*.zip'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Télécharger le projet
+        uses: actions/checkout@v4
+
+      - name: Installer Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Installer Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Préparer le projet
+        run: |
+          ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "Archive ZIP introuvable"
+            exit 1
+          fi
+          mkdir source
+          unzip -o "$ZIP" -d source
+          PROJECT=$(find source -name settings.gradle -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT" ]; then
+            echo "Projet Android introuvable"
+            exit 1
+          fi
+          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
+
+      - name: Compiler l'application
+        run: gradle -p "$PROJECT" assembleDebug --no-daemon
+
+      - name: Récupérer l'APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tata-Lou-Spirit-Box-APK
+          path: ${{ env.PROJECT }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
