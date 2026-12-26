@@ -1,0 +1,49 @@
+name: Construire Tata Lou Spirit Box
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer le projet
+        uses: actions/checkout@v4
+
+      - name: Installer Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extraire le projet Android
+        run: |
+          ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "Archive ZIP introuvable"
+            exit 1
+          fi
+          mkdir source
+          unzip -q "$ZIP" -d source
+          find source -name settings.gradle -exec dirname {} \; > project.txt
+          PROJECT=$(head -n 1 project.txt)
+          echo "PROJECT=$PROJECT" >> $GITHUB_ENV
+
+      - name: Installer Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Compiler l'application
+        run: gradle assembleDebug
+        working-directory: ${{ env.PROJECT }}
+
+      - name: Récupérer l'APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tata-Lou-Spirit-Box-APK
+          path: ${{ env.PROJECT }}/app/build/outputs/apk/debug/*.apk
